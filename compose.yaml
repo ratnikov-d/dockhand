@@ -1,0 +1,41 @@
+services:
+  dockhand:
+    image: fnsys/dockhand:latest
+    container_name: dockhand
+    restart: unless-stopped
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - dockhand_data:/app/data
+      - /docker:/docker
+
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+    labels:
+      - "traefik.enable=true"
+
+      # HTTP -> HTTPS redirect
+      - "traefik.http.routers.dockhand-http.rule=Host(`${DOCKHAND_DOMAIN:-disabled.invalid}`)"
+      - "traefik.http.routers.dockhand-http.entrypoints=web"
+      - "traefik.http.routers.dockhand-http.middlewares=redirect-https@docker"
+
+      # HTTPS
+      - "traefik.http.routers.dockhand.rule=Host(`${DOCKHAND_DOMAIN:-disabled.invalid}`)"
+      - "traefik.http.routers.dockhand.entrypoints=websecure"
+      - "traefik.http.routers.dockhand.tls=true"
+      - "traefik.http.routers.dockhand.tls.certresolver=letsencrypt"
+
+      # Service
+      - "traefik.http.services.dockhand.loadbalancer.server.port=3000"
+
+networks:
+  default:
+    external: true
+    name: shared-net
+
+volumes:
+  dockhand_data:
+    name: dockhand_data
